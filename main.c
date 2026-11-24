@@ -1,17 +1,14 @@
-
 #include <stdio.h>
 #include <stdlib.h>
 #include <pthread.h>
 #include <unistd.h>
 
-#define EVENTS_COUNT 5
-
+#define N 5
 
 typedef struct {
     int id;
     int value;
 } Event;
-
 
 typedef struct {
     pthread_mutex_t mutex;
@@ -20,7 +17,6 @@ typedef struct {
     void* data;
 } Monitor;
 
-
 Monitor monitor = {
     PTHREAD_MUTEX_INITIALIZER,
     PTHREAD_COND_INITIALIZER,
@@ -28,19 +24,18 @@ Monitor monitor = {
     NULL
 };
 
+void* producer(void* arg)
+{
+    (void)arg;
 
-void* producer(void* arg) {
-
-    for (int i = 1; i <= EVENTS_COUNT; i++) {
+    for (int i = 1; i <= N; i++) {
 
         sleep(1);
 
-        
         Event* event = malloc(sizeof(Event));
-
-        if (event == NULL) {
-            perror("Memory allocation error");
-            exit(EXIT_FAILURE);
+        if (!event) {
+            fprintf(stderr, "Нет памяти\n");
+            exit(1);
         }
 
         event->id = i;
@@ -48,66 +43,44 @@ void* producer(void* arg) {
 
         pthread_mutex_lock(&monitor.mutex);
 
-        
         while (monitor.ready) {
-            pthread_cond_wait(
-                &monitor.condition,
-                &monitor.mutex
-            );
+            pthread_cond_wait(&monitor.condition, &monitor.mutex);
         }
 
-        
         monitor.data = event;
         monitor.ready = 1;
 
-        printf("Producer: sent event #%d\n",
-               event->id);
+        printf("Поставщик: отправил событие %d\n", event->id);
 
-        
         pthread_cond_signal(&monitor.condition);
-
         pthread_mutex_unlock(&monitor.mutex);
     }
 
     return NULL;
 }
 
+void* consumer(void* arg)
+{
+    (void)arg;
 
-void* consumer(void* arg) {
-
-    for (int i = 1; i <= EVENTS_COUNT; i++) {
+    for (int i = 1; i <= N; i++) {
 
         pthread_mutex_lock(&monitor.mutex);
 
-        
         while (!monitor.ready) {
-            pthread_cond_wait(
-                &monitor.condition,
-                &monitor.mutex
-            );
+            pthread_cond_wait(&monitor.condition, &monitor.mutex);
         }
-
         
         Event* event = (Event*)monitor.data;
 
-        printf("Consumer: received event #%d\n",
-               event->id);
+        printf("Потребитель: обработал событие %d\n", event->id);
 
-        
-        printf("Consumer: processed event #%d "
-               "(value = %d)\n",
-               event->id, event->value);
-
-        
         monitor.data = NULL;
         monitor.ready = 0;
 
-        
         pthread_cond_signal(&monitor.condition);
-
         pthread_mutex_unlock(&monitor.mutex);
 
-        
         free(event);
     }
 
@@ -115,37 +88,18 @@ void* consumer(void* arg) {
 }
 
 
-int main() {
+int main(void)
+{
+    pthread_t prod, cons;
 
-    pthread_t producer_thread;
-    pthread_t consumer_thread;
+    pthread_create(&prod, NULL, producer, NULL);
+    pthread_create(&cons, NULL, consumer, NULL);
 
-    printf("Starting program...\n\n");
+    pthread_join(prod, NULL);
+    pthread_join(cons, NULL);
 
-    
-    pthread_create(
-        &producer_thread,
-        NULL,
-        producer,
-        NULL
-    );
-
-    pthread_create(
-        &consumer_thread,
-        NULL,
-        consumer,
-        NULL
-    );
-
-    
-    pthread_join(producer_thread, NULL);
-    pthread_join(consumer_thread, NULL);
-
-    
     pthread_cond_destroy(&monitor.condition);
     pthread_mutex_destroy(&monitor.mutex);
-
-    printf("\nProgram finished successfully.\n");
 
     return 0;
 }
