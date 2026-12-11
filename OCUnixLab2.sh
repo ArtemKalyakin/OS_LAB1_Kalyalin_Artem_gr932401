@@ -11,7 +11,7 @@ FILE_COUNTER=0
 while true; do
     FILE_COUNTER=$((FILE_COUNTER + 1))
 
-    (
+    {
         flock -x 9
         
         NUM=1
@@ -25,7 +25,7 @@ while true; do
             fi
             NUM=$((NUM + 1))
         done
-    ) 9> "$LOCK_FILE"
+    } 9> "$LOCK_FILE"
 
     echo "$CONTAINER_ID $FILE_COUNTER" > "$FILE_PATH"
 
