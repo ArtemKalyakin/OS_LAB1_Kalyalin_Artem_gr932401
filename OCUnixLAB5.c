@@ -112,5 +112,5 @@ module_init(mymodul_init);
 module_exit(mymodul_exit);
 
 MODULE_LICENSE("GPL");
-MODULE_AUTHOR("Студент");
+MODULE_AUTHOR("КалякинАртём");
 MODULE_DESCRIPTION("Блочное устройство, имитирующее /dev/zero");
